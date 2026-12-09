@@ -23,11 +23,18 @@ source           含义
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+# 不传 --config 时默认使用的配置（官方 G0.5 布局）
+DEFAULT_CONFIG = Path(__file__).resolve().parent / "configs" / "g05.yaml"
+
+# 显式出现这些旧参数时，走旧的 --images/--g05/--no-torso 逻辑，不套默认配置
+LEGACY_FLAGS = ("--images", "--g05", "--no-torso", "--include-torso")
 
 # 相机源 -> mcap 话题
 IMAGE_TOPICS = {
@@ -284,7 +291,8 @@ def parse_images(value: str) -> list[str]:
 def config_from_flags(args, allow_g05: bool = True) -> ConversionConfig:
     """把旧的 --images / --g05 / --no-torso 参数翻译成配置（向后兼容）。"""
     g05 = allow_g05 and bool(getattr(args, "g05", False))
-    include_torso = bool(getattr(args, "include_torso", True))
+    # 旧的 --g05 语义：强制 16 维（无躯干）
+    include_torso = bool(getattr(args, "include_torso", True)) and not g05
 
     sources = ["arm_left", "gripper_left", "arm_right", "gripper_right"]
     if include_torso:
@@ -304,3 +312,30 @@ def config_from_flags(args, allow_g05: bool = True) -> ConversionConfig:
     state = _parse_vector(list(sources), "legacy state")
     fps = getattr(args, "fps", None) or 15
     return ConversionConfig(state=state, action=state, cameras=cameras, fps=fps)
+
+
+def has_legacy_flags(argv: list[str] | None = None) -> bool:
+    """命令行里是否显式出现了旧参数。"""
+    args = sys.argv[1:] if argv is None else argv
+    for arg in args:
+        for flag in LEGACY_FLAGS:
+            if arg == flag or arg.startswith(f"{flag}="):
+                return True
+    return False
+
+
+def resolve_layout(
+    args,
+    *,
+    allow_g05: bool = True,
+    argv: list[str] | None = None,
+) -> ConversionConfig:
+    """选择本次转换的布局。
+
+    优先级：--config > 显式旧参数 > 默认 configs/g05.yaml。
+    """
+    if getattr(args, "config", None):
+        return load_config(args.config)
+    if DEFAULT_CONFIG.is_file() and not has_legacy_flags(argv):
+        return load_config(DEFAULT_CONFIG)
+    return config_from_flags(args, allow_g05=allow_g05)

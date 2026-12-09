@@ -27,8 +27,9 @@
     python mcap_to_lerobot.py --config configs/g05.yaml \
         --bag <bag目录> --out out/r1pro_ep1 --format raw --limit-frames 200
 
-不传 ``--config`` 时保持旧行为：默认 20 维 + 4 路相机，可用
-``--images`` / ``--no-torso`` / ``--g05`` 调整。
+不传 ``--config`` 时默认使用 ``configs/g05.yaml``（官方 G0.5 布局）。
+如果显式使用 ``--images`` / ``--g05`` / ``--no-torso``，则走旧的参数逻辑
+（默认 20 维 + 4 路相机）。
 
 v2.1 数据集不在本脚本里，用 mcap_to_lerobot_v21.py（需要 datasets<=3.6 环境）。
 """
@@ -46,8 +47,7 @@ from mcap_ros2.decoder import DecoderFactory
 
 from conversion_config import (
     IMAGE_TOPICS,
-    config_from_flags,
-    load_config,
+    resolve_layout,
 )
 
 # 物理流 -> mcap 话题
@@ -498,14 +498,14 @@ def main() -> int:
     parser.add_argument(
         "--config",
         type=Path,
-        help="布局配置（YAML），如 configs/g05.yaml / configs/full.yaml；不传则用旧参数",
+        help="布局配置（YAML）；不传时默认 configs/g05.yaml",
     )
     parser.add_argument("--fps", type=int, default=None, help="默认取配置；无配置时 15")
     parser.add_argument("--task", default="teleoperation episode")
     parser.add_argument(
         "--images",
         default="all",
-        help="旧参数（无 --config 时生效）：all/both/wrist_right/wrist_left/head_left/head_right/none",
+        help="旧参数（显式传入时生效）：all/both/wrist_right/wrist_left/head_left/head_right/none",
     )
     parser.add_argument(
         "--g05",
@@ -546,20 +546,13 @@ def main() -> int:
     if args.backend:
         args.format = "v3.0" if args.backend == "lerobot" else args.backend
 
-    if args.config:
-        if args.g05:
-            parser.error("--config 与 --g05 不能同时使用")
-        try:
-            layout = load_config(args.config)
-        except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
-        args.fps = args.fps or layout.fps
-    else:
-        try:
-            layout = config_from_flags(args)
-        except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
-        args.fps = args.fps or 15
+    if args.config and args.g05:
+        parser.error("--config 与 --g05 不能同时使用")
+    try:
+        layout = resolve_layout(args)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    args.fps = args.fps or layout.fps
     args.layout = layout
     args.images = [camera.source for camera in layout.cameras]
 

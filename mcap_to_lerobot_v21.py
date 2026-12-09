@@ -9,6 +9,9 @@
 用法：
     python mcap_to_lerobot_v21.py --config configs/g05.yaml \
         --bag <bag目录> --out ~/data/r1pro_v21 --task "pick and place" --image-max-width 640
+
+不传 ``--config`` 时默认使用 ``configs/g05.yaml``；显式传 ``--images`` /
+``--no-torso`` 才走旧参数逻辑。
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from conversion_config import config_from_flags, load_config
+from conversion_config import resolve_layout
 from mcap_to_lerobot import _decode_jpeg, load_episodes
 
 
@@ -270,7 +273,7 @@ def main() -> int:
     parser.add_argument(
         "--config",
         type=Path,
-        help="布局配置（YAML），如 configs/g05.yaml / configs/full.yaml；不传则用旧参数",
+        help="布局配置（YAML）；不传时默认 configs/g05.yaml",
     )
     parser.add_argument("--fps", type=int, default=None, help="默认取配置；无配置时 15")
     parser.add_argument("--task", default="teleoperation episode")
@@ -299,18 +302,11 @@ def main() -> int:
     parser.add_argument("--limit-frames", type=int, default=0)
     args = parser.parse_args()
 
-    if args.config:
-        try:
-            layout = load_config(args.config)
-        except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
-        args.fps = args.fps or layout.fps
-    else:
-        try:
-            layout = config_from_flags(args, allow_g05=False)
-        except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
-        args.fps = args.fps or 15
+    try:
+        layout = resolve_layout(args, allow_g05=False)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    args.fps = args.fps or layout.fps
     args.layout = layout
 
     episodes = load_episodes(args.bag, args)
