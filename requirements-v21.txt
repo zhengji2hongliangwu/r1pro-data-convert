@@ -1,0 +1,18 @@
+# LeRobot v2.1 专用环境：自带核心依赖，不依赖 requirements.txt
+#   uv venv venv_lr033 --python 3.11
+#   uv pip install --python venv_lr033\Scripts\python.exe -r requirements-v21.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+mcap>=1.2
+mcap-ros2-support>=0.5
+numpy>=1.24
+opencv-python-headless>=4.8
+av>=12.0
+PyYAML>=6.0         # --config 布局配置
+
+# v2.1 的 parquet 元数据必须由 datasets<=3.6 写入；
+# datasets>=4 会带 Feature type 'List'，lerobot 0.3.x 读取直接报错
+datasets==3.6.0
+pillow>=10.0
+
+# 只生成数据集不需要下面两个；要读/校验 v2.1 才装（lerobot 0.3.3 会连带装 torch）
+lerobot==0.3.3
+jsonlines>=4.0

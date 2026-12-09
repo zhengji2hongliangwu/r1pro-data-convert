@@ -1,0 +1,36 @@
+# 官方 OpenGalaxea G0.5 R1 Pro 训练数据布局（默认）
+#
+# 16 维 state/action：
+#   左臂 7 + 左夹爪 1 + 右臂 7 + 右夹爪 1（无躯干/腿部）
+# 3 路相机：
+#   head_rgb / left_wrist_rgb / right_wrist_rgb（丢弃 head_right）
+#
+# 用法：
+#   python mcap_to_lerobot.py --config configs/g05.yaml \
+#       --bag <mcap目录> --out <输出> --format v3.0 \
+#       --repo-id local/r1pro_g05 --task "pick and place"
+
+fps: 15
+robot_type: galaxea_r1pro
+
+state:
+  - source: arm_left
+  - source: gripper_left
+  - source: arm_right
+  - source: gripper_right
+
+# action 省略时与 state 完全一致，只是换成 /motion_target/... 话题。
+# 需要单独控制动作顺序时可以显式写 action，例如：
+# action:
+#   - source: arm_left
+#   - source: gripper_left
+#   - source: arm_right
+#   - source: gripper_right
+
+cameras:
+  - source: head_left
+    name: head_rgb
+  - source: wrist_left
+    name: left_wrist_rgb
+  - source: wrist_right
+    name: right_wrist_rgb

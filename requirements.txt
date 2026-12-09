@@ -1,0 +1,10 @@
+# 核心依赖（读 mcap + 图像解码）+ v3.0 数据集写出
+mcap>=1.2
+mcap-ros2-support>=0.5
+numpy>=1.24
+opencv-python-headless>=4.8
+av>=12.0            # 头部 h264 解码；也是 lerobot 读视频时 torchcodec 缺 FFmpeg 的回退解码器
+PyYAML>=6.0         # --config 布局配置
+
+# v3.0：lerobot 0.7 起 datasets 是可选 extra，必须带 [dataset]，否则 from lerobot.datasets 报错
+lerobot[dataset]>=0.6.0
